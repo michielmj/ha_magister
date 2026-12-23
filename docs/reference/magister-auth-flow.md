@@ -131,15 +131,28 @@ are decoys). The value was accepted by the live service **[live]**: `challenges/
 with it returned the username challenge, while a wrong value returned
 `{"error":"AuthCodeValidation"}`.
 
+Observed on 2026-12-23 (`tests/api/fixtures/login_bundle_excerpt_2026_12.js`), the
+strings are template literals and the array holds identifiers, defined elsewhere in
+the bundle:
+
+```js
+Hl = [`authCode`], Ul = `034d7d85`;
+function Wl() { let e = [Ul, gi, Rl, Bl];
+  return [`1`, `2`].map(t => e[parseInt(t) || 0]).join(``) }
+```
+
 **Extractor** (`login_page.extract_auth_code`): regex for
 
 ```
-<var>=[ "str", "str", ... ] , [ "n", "n", ... ] .map( ... parseInt( ... ) ... ) .join("")
+<var>=[ element, ... ] (, | ;return) [ n, ... ] .map( ... parseInt( ... ) ... ) .join("")
 ```
 
-independent of variable names and quote style; fragments and index order are read from
-the bundle, nothing is hard-coded. Fallback: a literal `authCode: "<hex>"`. If neither
-matches, `MagisterApiError("Could not extract authCode ...")` is raised; this is the
+independent of variable names; strings may use `"`, `'` or backticks, an element is a
+string or an identifier, and an index may be a string or a bare number. An identifier
+is resolved to its string definition (the one nearest before the use). Fragments and
+index order are read from the bundle, nothing is hard-coded or executed. Fallback: a
+literal `authCode: "<hex>"`. If neither matches,
+`MagisterLoginPageError("Could not extract authCode ...")` is raised; this is the
 first thing to look at when Magister changes the login page. If the server answers
 `AuthCodeValidation` anyway, the code is re-scraped once and the login retried once.
 

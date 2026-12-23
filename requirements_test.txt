@@ -11,3 +11,5 @@ hassil==3.12.1
 home-assistant-intents==2026.10.6
 mcp==1.28.1
 aiohttp_sse==2.2.0
+# Pulled in unpinned by HA; newer releases break the test plugin's bluetooth mocks.
+habluetooth==7.1.2
