@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime, time, timedelta
+from typing import Any
 
 from homeassistant.core import CALLBACK_TYPE, callback
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
@@ -18,14 +20,25 @@ from .const import DATA_MAX_AGE, DOMAIN, MANUFACTURER, host_prefix
 from .coordinator import MagisterCoordinator
 
 
+def child_device_kwargs(host: str, child_id: int, short_name: str) -> dict[str, Any]:
+    """Device fields of a child (one device per school and child).
+
+    A plain dict, to pass as keyword arguments: ``DeviceInfo`` is a dataclass in newer
+    Home Assistant versions and must not be unpacked.
+    """
+    return {
+        "identifiers": {(DOMAIN, child_key(host, child_id))},
+        "name": f"{short_name} ({host_prefix(host)})",
+        "manufacturer": MANUFACTURER,
+        "entry_type": DeviceEntryType.SERVICE,
+    }
+
+
 def child_device_info(host: str, child_id: int, short_name: str) -> DeviceInfo:
-    """Device info of a child (one device per school and child)."""
-    return DeviceInfo(
-        identifiers={(DOMAIN, child_key(host, child_id))},
-        name=f"{short_name} ({host_prefix(host)})",
-        manufacturer=MANUFACTURER,
-        entry_type=DeviceEntryType.SERVICE,
-    )
+    """Device info of a child, for entities."""
+    # Typed as a plain callable: the type checker rejects a plain dict for a TypedDict.
+    factory: Callable[..., DeviceInfo] = DeviceInfo
+    return factory(**child_device_kwargs(host, child_id, short_name))
 
 
 def child_key(host: str, child_id: int) -> str:

@@ -40,7 +40,7 @@ from .coordinator import (
     MagisterRuntimeData,
     login_page_issue_id,
 )
-from .entity import child_device_info
+from .entity import child_device_kwargs
 from .homework import HomeworkManager, async_remove_store
 from .options_flow import children_in_other_entries
 from .pending import (
@@ -138,7 +138,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MagisterConfigEntry) -> 
     for child in entry.data[CONF_CHILDREN]:
         device_registry.async_get_or_create(
             config_entry_id=entry.entry_id,
-            **child_device_info(
+            **child_device_kwargs(
                 host, int(child[CHILD_ID]), str(child[CHILD_SHORT_NAME])
             ),
         )
