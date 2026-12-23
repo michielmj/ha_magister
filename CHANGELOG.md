@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.10.3
+
+Maintenance: device info compatible with newer Home Assistant versions. Released 2026-12-23.
+
 ## 1.10.2
 
 Fix for Magister's changed login page. Released 2026-12-23.

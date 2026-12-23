@@ -1,6 +1,6 @@
 {
   "name": "magister-homework-card",
-  "version": "1.10.2",
+  "version": "1.10.3",
   "private": true,
   "description": "Homework planner Lovelace card of the Magister Home Assistant integration",
   "license": "MIT",
