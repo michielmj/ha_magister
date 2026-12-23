@@ -581,6 +581,9 @@ class MagisterAuth:
             if error := data.get("error"):
                 self._raise_for_error(str(error))
             action = data.get("action")
+            # The bundle names the TOTP step "softtoken" but POSTs to "soft-token".
+            if action == "softtoken":
+                action = "soft-token"
             if action in sent:
                 if action == "soft-token":
                     raise MagisterAuthError(

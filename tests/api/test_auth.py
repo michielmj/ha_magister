@@ -102,8 +102,9 @@ async def test_cached_token_is_reused(
     assert len(fake.posts) == posts
 
 
+@pytest.mark.parametrize("action", ["soft-token", "softtoken"])
 async def test_login_with_totp(
-    mocked: aioresponses, session: aiohttp.ClientSession
+    mocked: aioresponses, session: aiohttp.ClientSession, action: str
 ) -> None:
     """A soft-token challenge is answered with a TOTP code."""
     fake = FakeLogin(
@@ -111,7 +112,7 @@ async def test_login_with_totp(
         challenges=[
             {"action": "username"},
             {"action": "password"},
-            {"action": "soft-token"},
+            {"action": action},
             {"redirectURL": RETURN_URL},
         ],
     )
@@ -159,8 +160,16 @@ async def test_invalid_totp_error_and_repeat(
     assert err.value.code == "invalid_totp"
 
 
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        ("soft-token", "soft-token"),
+        ("softtoken", "softtoken"),
+        ("softtoken", "soft-token"),
+    ],
+)
 async def test_repeated_totp_challenge(
-    mocked: aioresponses, session: aiohttp.ClientSession
+    mocked: aioresponses, session: aiohttp.ClientSession, first: str, second: str
 ) -> None:
     """The same soft-token challenge twice is treated as a wrong code."""
     FakeLogin(
@@ -168,8 +177,8 @@ async def test_repeated_totp_challenge(
         challenges=[
             {"action": "username"},
             {"action": "password"},
-            {"action": "soft-token"},
-            {"action": "soft-token"},
+            {"action": first},
+            {"action": second},
         ],
     )
     auth = make_auth(session, TOTP_SECRET)
@@ -261,7 +270,17 @@ async def test_credential_error_codes(
     assert err.value.code == "invalid_auth"
 
 
-@pytest.mark.parametrize("action", ["external-idp", "fido", "pair-fido", "select-user"])
+@pytest.mark.parametrize(
+    "action",
+    [
+        "external-idp",
+        "fido",
+        "pair-fido",
+        "select-user",
+        "pairsofttoken",
+        "pair-soft-token",
+    ],
+)
 async def test_unsupported_actions(
     mocked: aioresponses, session: aiohttp.ClientSession, action: str
 ) -> None:

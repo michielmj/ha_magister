@@ -70,7 +70,7 @@ flow, the reference script does not use it]**.
  8  POST /challenges/password   body = base + {"password":"...",
                                    "userWantsToPairSoftToken":false,"userSkippedFido":false}  [bundle]
       -> 200 {"redirectURL":"/connect/authorize/callback?..."}            (no 2FA)
-      -> 200 {"action":"soft-token",...}                                  (2FA with TOTP)
+      -> 200 {"action":"softtoken",...}                                   (2FA with TOTP) [bundle]
       -> 400 {"error":"InvalidPassword"} (and others, see 5)
 
  9  POST /challenges/soft-token body = base + {"code":"123456"}   [bundle]
@@ -102,6 +102,13 @@ Other `action` values seen in the bundle: `tenant`, `select-user`, `external-idp
 `recovery-code`, `change-password`, `reset-password`, `activate-user`,
 `forgot-password`. The implementation supports `username`, `password` and `soft-token`;
 anything else raises `MagisterAuthError("unsupported_login")`.
+
+The `action` in a response is not always spelled like the path. The bundle
+(2026-12-23) uses the response value as its screen state and matches `softtoken` and
+`pairsofttoken` there, while it POSTs to `/challenges/soft-token` and
+`/challenges/pair-soft-token`. The implementation accepts `softtoken` and `soft-token`
+and POSTs to `/challenges/soft-token` for both. Pairing a new authenticator
+(`pairsofttoken` / `pair-soft-token`) is not supported (`unsupported_login`).
 
 ### Unverified in the live run (no credentials were available)
 * the password and TOTP responses and the final redirect chain (steps 8 to 10);
