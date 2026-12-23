@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 1.10.2
+
+Fix for Magister's changed login page. Released 2026-12-23.
+
+- **Login works again.** Magister rewrote the part of its login script that holds the request code, which gave the error
+  "Magister changed its login page". The integration reads both the new and the previous form.
+- **Two-factor login.** The verification code step is also recognised when Magister calls it `softtoken`.
+
 ## 1.10.1
 
 Browser notifications for the study timer. Released 2026-11-21.

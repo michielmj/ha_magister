@@ -66,7 +66,7 @@ REQUEST_TIMEOUT: Final = aiohttp.ClientTimeout(total=30)
 MAX_REDIRECTS: Final = 10
 MAX_CHALLENGE_STEPS: Final = 8
 DEFAULT_EXPIRES_IN: Final = 3600
-USER_AGENT: Final = "ha-magister/1.10.1 (+https://github.com/michielmj/ha_magister)"
+USER_AGENT: Final = "ha-magister/1.10.2 (+https://github.com/michielmj/ha_magister)"
 
 TokenSource = Literal["cached", "silent", "login"]
 
@@ -581,6 +581,9 @@ class MagisterAuth:
             if error := data.get("error"):
                 self._raise_for_error(str(error))
             action = data.get("action")
+            # The bundle names the TOTP step "softtoken" but POSTs to "soft-token".
+            if action == "softtoken":
+                action = "soft-token"
             if action in sent:
                 if action == "soft-token":
                     raise MagisterAuthError(

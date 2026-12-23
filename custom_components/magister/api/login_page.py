@@ -23,18 +23,27 @@ DEFAULT_SCOPE = (
 _SCRIPT_SRC_RE = re.compile(r"<script\b[^>]*?\bsrc=[\"']([^\"']+\.js)[\"']", re.I)
 _ACCOUNT_BUNDLE_RE = re.compile(r"(?:^|/)js/account-[\w-]+\.js$")
 
-# Current form (2026-11): the code is assembled from string fragments:
-#   a=["49","b701434d","1d0a1a08","e602"],
-#   ["2","1"].map(function(t){return a[parseInt(t)||0]}).join("")
+# The code is assembled from fragments, picked by a list of indexes. Two forms:
+#   2026-11: a=["49","b701434d","1d0a1a08","e602"],
+#            ["2","1"].map(function(t){return a[parseInt(t)||0]}).join("")
+#   2026-12: let e=[Ul,gi,Rl,Bl];return[`1`,`2`].map(t=>e[parseInt(t)||0]).join(``)
+# In the second form the fragments are identifiers, defined elsewhere in the bundle.
+_QUOTED = r"""(?:"[^"]*"|'[^']*'|`[^`]*`)"""
+_ELEMENT = rf"(?:{_QUOTED}|[A-Za-z_$][\w$]*)"
+_INDEX = r"""(?:"\d+"|'\d+'|`\d+`|\d+)"""
+# The separators between elements are mandatory, which avoids regex backtracking.
 _ASSEMBLED_RE = re.compile(
-    r"""\w+\s*=\s*\[\s*(?P<parts>(?:["'][^"']*["']\s*,?\s*)+)\]\s*,\s*
-        \[\s*(?P<order>(?:["']?\d+["']?\s*,?\s*)+)\]\s*\.map\(
-        [^;]{0,120}?parseInt\([^;]{0,120}?\.join\(\s*(?:""|'')\s*\)""",
+    rf"""(?<![\w$])[\w$]+\s*=\s*\[\s*(?P<parts>{_ELEMENT}(?:\s*,\s*{_ELEMENT})*)\s*,?\s*\]
+        \s*(?:,|;\s*return\b)\s*
+        \[\s*(?P<order>{_INDEX}(?:\s*,\s*{_INDEX})*)\s*,?\s*\]\s*\.map\(
+        [^;]{{0,120}}?parseInt\([^;]{{0,120}}?\.join\(\s*(?:""|''|``)\s*\)""",
     re.X,
 )
 # Older / alternative form: a literal next to the key.
-_LITERAL_RE = re.compile(r"""["']?authCode["']?\s*[:=]\s*["']([0-9a-fA-F]{8,})["']""")
-_STRING_RE = re.compile(r"""["']([^"']*)["']""")
+_LITERAL_RE = re.compile(
+    r"""["'`]?authCode["'`]?\s*[:=]\s*["'`]([0-9a-fA-F]{8,})["'`]"""
+)
+_ELEMENT_RE = re.compile(_ELEMENT)
 _DIGITS_RE = re.compile(r"\d+")
 
 _SCOPE_RE = re.compile(r"""\bscope\s*:\s*(["'])(?P<scope>.+?)\1""")
@@ -51,6 +60,42 @@ def find_login_script_url(html: str) -> str:
     raise MagisterLoginPageError("Login page contains no script bundle")
 
 
+def _resolve_fragment(js: str, element: str, use: int) -> str | None:
+    """Return the string value of one array element (literal or identifier).
+
+    An identifier with several definitions resolves to the one nearest before
+    ``use``, or else to the first one after it.
+    """
+    if element[0] in "\"'`":
+        return element[1:-1]
+    definition = re.compile(
+        rf"""(?:^|(?<=[,;\s{{(])){re.escape(element)}\s*=\s*
+            (?P<quote>["'`])(?P<value>[^"'`\n]*)(?P=quote)""",
+        re.X,
+    )
+    value: str | None = None
+    for match in definition.finditer(js):
+        if match.start() < use:
+            value = match.group("value")
+        else:
+            return match.group("value") if value is None else value
+    return value
+
+
+def _assemble(js: str, match: re.Match[str]) -> str:
+    """Return the code built by one assembly, or ``""`` when it is unusable."""
+    elements = _ELEMENT_RE.findall(match.group("parts"))
+    code = ""
+    for index in map(int, _DIGITS_RE.findall(match.group("order"))):
+        if index >= len(elements):
+            return ""
+        fragment = _resolve_fragment(js, elements[index], match.start())
+        if fragment is None:
+            return ""
+        code += fragment
+    return code
+
+
 def extract_auth_code(js: str) -> str:
     """Extract the current ``authCode`` from the login JavaScript bundle."""
     key = js.find("authCode")
@@ -59,15 +104,8 @@ def extract_auth_code(js: str) -> str:
     match = next((m for m in matches if m.start() >= key >= 0), None) or (
         matches[0] if matches else None
     )
-    if match:
-        parts = _STRING_RE.findall(match.group("parts"))
-        order = [int(i) for i in _DIGITS_RE.findall(match.group("order"))]
-        try:
-            code = "".join(parts[i] for i in order)
-        except IndexError:
-            code = ""
-        if code:
-            return code
+    if match and (code := _assemble(js, match)):
+        return code
     literal = _LITERAL_RE.search(js)
     if literal:
         return str(literal.group(1))

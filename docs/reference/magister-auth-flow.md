@@ -70,7 +70,7 @@ flow, the reference script does not use it]**.
  8  POST /challenges/password   body = base + {"password":"...",
                                    "userWantsToPairSoftToken":false,"userSkippedFido":false}  [bundle]
       -> 200 {"redirectURL":"/connect/authorize/callback?..."}            (no 2FA)
-      -> 200 {"action":"soft-token",...}                                  (2FA with TOTP)
+      -> 200 {"action":"softtoken",...}                                   (2FA with TOTP) [bundle]
       -> 400 {"error":"InvalidPassword"} (and others, see 5)
 
  9  POST /challenges/soft-token body = base + {"code":"123456"}   [bundle]
@@ -103,6 +103,13 @@ Other `action` values seen in the bundle: `tenant`, `select-user`, `external-idp
 `forgot-password`. The implementation supports `username`, `password` and `soft-token`;
 anything else raises `MagisterAuthError("unsupported_login")`.
 
+The `action` in a response is not always spelled like the path. The bundle
+(2026-12-23) uses the response value as its screen state and matches `softtoken` and
+`pairsofttoken` there, while it POSTs to `/challenges/soft-token` and
+`/challenges/pair-soft-token`. The implementation accepts `softtoken` and `soft-token`
+and POSTs to `/challenges/soft-token` for both. Pairing a new authenticator
+(`pairsofttoken` / `pair-soft-token`) is not supported (`unsupported_login`).
+
 ### Unverified in the live run (no credentials were available)
 * the password and TOTP responses and the final redirect chain (steps 8 to 10);
 * the TOTP step requires the account to have a "soft token" (authenticator app) paired;
@@ -131,15 +138,28 @@ are decoys). The value was accepted by the live service **[live]**: `challenges/
 with it returned the username challenge, while a wrong value returned
 `{"error":"AuthCodeValidation"}`.
 
+Observed on 2026-12-23 (`tests/api/fixtures/login_bundle_excerpt_2026_12.js`), the
+strings are template literals and the array holds identifiers, defined elsewhere in
+the bundle:
+
+```js
+Hl = [`authCode`], Ul = `034d7d85`;
+function Wl() { let e = [Ul, gi, Rl, Bl];
+  return [`1`, `2`].map(t => e[parseInt(t) || 0]).join(``) }
+```
+
 **Extractor** (`login_page.extract_auth_code`): regex for
 
 ```
-<var>=[ "str", "str", ... ] , [ "n", "n", ... ] .map( ... parseInt( ... ) ... ) .join("")
+<var>=[ element, ... ] (, | ;return) [ n, ... ] .map( ... parseInt( ... ) ... ) .join("")
 ```
 
-independent of variable names and quote style; fragments and index order are read from
-the bundle, nothing is hard-coded. Fallback: a literal `authCode: "<hex>"`. If neither
-matches, `MagisterApiError("Could not extract authCode ...")` is raised; this is the
+independent of variable names; strings may use `"`, `'` or backticks, an element is a
+string or an identifier, and an index may be a string or a bare number. An identifier
+is resolved to its string definition (the one nearest before the use). Fragments and
+index order are read from the bundle, nothing is hard-coded or executed. Fallback: a
+literal `authCode: "<hex>"`. If neither matches,
+`MagisterLoginPageError("Could not extract authCode ...")` is raised; this is the
 first thing to look at when Magister changes the login page. If the server answers
 `AuthCodeValidation` anyway, the code is re-scraped once and the login retried once.
 

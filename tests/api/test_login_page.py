@@ -21,6 +21,37 @@ def test_extract_auth_code_from_bundle_fixture() -> None:
     assert extract_auth_code(read_fixture("login_bundle_excerpt.js")) == AUTH_CODE
 
 
+def test_extract_auth_code_from_identifier_bundle_fixture() -> None:
+    """The fragments are identifiers, defined elsewhere in the bundle."""
+    js = read_fixture("login_bundle_excerpt_2026_12.js")
+    assert extract_auth_code(js) == "8eb98552d80a"
+
+
+@pytest.mark.parametrize("quote", ['"', "'", "`"])
+def test_extract_auth_code_identifiers_quote_styles(quote: str) -> None:
+    """Every quote style, mixed literals, identifiers and bare indexes work."""
+    q = quote
+    js = (
+        f"k=[{q}authCode{q}];var $a={q}11{q};function f(){{let e=[$a, {q}22{q}];"
+        f"return[1,0].map(t=>e[parseInt(t)||0]).join({q}{q})}}"
+    )
+    assert extract_auth_code(js) == "2211"
+
+
+def test_extract_auth_code_nearest_definition() -> None:
+    """A reused name resolves to the definition nearest before the use."""
+    use = "k=[`authCode`],x=[a,b],[`0`,`1`].map(t=>x[parseInt(t)||0]).join(``)"
+    js = f"var a=`no`;var a=`11`,xa=`no`;{use};var a=`no`,b=`22`,b=`no`;"
+    assert extract_auth_code(js) == "1122"
+
+
+def test_extract_auth_code_undefined_identifier() -> None:
+    """A fragment without a string definition gives the usual clear error."""
+    js = "k=[`authCode`],x=[a],[`0`].map(t=>x[parseInt(t)||0]).join(``)"
+    with pytest.raises(MagisterApiError, match="authCode"):
+        extract_auth_code(js)
+
+
 def test_extract_auth_code_other_order_and_quotes() -> None:
     """Fragment order and quote style are read from the bundle, not hard-coded."""
     js = (
@@ -33,6 +64,7 @@ def test_extract_auth_code_other_order_and_quotes() -> None:
 def test_extract_auth_code_literal_fallback() -> None:
     """A literal authCode next to the key is accepted."""
     assert extract_auth_code('{authCode:"deadbeef01"}') == "deadbeef01"
+    assert extract_auth_code("{authCode:`deadbeef01`}") == "deadbeef01"
 
 
 def test_extract_auth_code_index_out_of_range_falls_through() -> None:
