@@ -64,6 +64,22 @@ CHANGELOG, version tagging, GitHub release, HACS validation green.
   software passkey via Magister's pairing step (`pair-fido`) and then sign logins instead of
   storing the password. This is undocumented and Magister may reject software authenticators,
   so it would need a spike first.
+  - Update 2027-01-01 (PM: on the ideas list, not now). The login bundle (Dec 2026) has a `fido`
+    login step (`clientResponse`, assertion options) and, after login, a `pairfidopromo` step with
+    `pair-fido` (`attestationResponse`) and `skip-pair-fido-promo` (reasons `user-skip`,
+    `browser-not-supported`, `non-user-verifying-platform-authenticator`).
+  - Proposed spike: a stand-alone script, run with the PM's account: log in once with password and
+    TOTP secret, register a software passkey at the promo step, then log in with the passkey only and
+    check whether Magister accepts it without a TOTP code. If it works: a milestone for passkey login
+    as an option next to password + TOTP secret (the password and secret can then be removed from HA;
+    the key can be revoked separately in Magister).
+- **Clearer TOTP secret error** (idea, 2027-01-01): when the secret field contains a 6-digit code,
+  say "this looks like a code from your app; enter the secret you got when pairing", and accept
+  hyphens in the secret. A PM entered the 6-digit code instead of the secret and got only
+  "invalid_totp"; the login log showed "The TOTP secret is not valid base32".
+- **Passkey promo step** (idea): if Magister starts showing `pairfidopromo` to accounts, skip it
+  like the website does for unsupported browsers (`skip-pair-fido-promo`, reason
+  `browser-not-supported`) instead of failing with `unsupported_login`.
 
 ## Publication
 - HACS default store: **on hold** (PM, 2026-11-14) pending Magister's policy and a personal test period.
